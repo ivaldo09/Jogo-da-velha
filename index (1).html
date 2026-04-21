@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tic-Tac-Toe Pro Max</title>
+    <style>
+        :root {
+            --primary: #6366f1;
+            --secondary: #ec4899;
+            --winner-bg: #22c55e;
+            --bg: #0f172a;
+            --card-bg: #1e293b;
+            --text: #f8fafc;
+        }
+
+        body {
+            font-family: 'Segoe UI', Roboto, sans-serif;
+            background-color: var(--bg);
+            color: var(--text);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            margin: 0;
+            overflow: hidden;
+        }
+
+        .header { text-align: center; margin-bottom: 20px; }
+        
+        .score-board {
+            display: flex;
+            gap: 20px;
+            background: var(--card-bg);
+            padding: 15px 30px;
+            border-radius: 16px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.3);
+            margin-bottom: 20px;
+        }
+        .score-item { text-align: center; }
+        .score-item span { display: block; font-size: 0.8rem; color: #94a3b8; text-transform: uppercase; }
+        .score-item strong { font-size: 1.5rem; color: var(--primary); }
+
+        .match-counter {
+            background: linear-gradient(90deg, var(--primary), var(--secondary));
+            padding: 5px 15px;
+            border-radius: 20px;
+            font-weight: bold;
+            margin-bottom: 20px;
+        }
+
+        .board {
+            display: grid;
+            grid-template-columns: repeat(3, 100px);
+            gap: 12px;
+            position: relative;
+        }
+        .cell {
+            width: 100px;
+            height: 100px;
+            background: var(--card-bg);
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 2.5rem;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            border: 2px solid transparent;
+        }
+        .cell.x { color: var(--primary); }
+        .cell.o { color: var(--secondary); }
+
+        @keyframes winnerPulse {
+            0% { transform: scale(1); background: var(--card-bg); }
+            50% { transform: scale(1.1); background: var(--winner-bg); box-shadow: 0 0 20px var(--winner-bg); }
+            100% { transform: scale(1); background: var(--winner-bg); }
+        }
+        .cell.winner {
+            animation: winnerPulse 0.5s forwards;
+            color: white !important;
+        }
+
+        #payment-screen {
+            display: none;
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(15, 23, 42, 0.98);
+            flex-direction: column; align-items: center; justify-content: center;
+            z-index: 1000; text-align: center;
+        }
+        .pay-card {
+            background: var(--card-bg);
+            padding: 40px;
+            border-radius: 24px;
+            border: 2px solid var(--primary);
+            max-width: 350px;
+        }
+        .btn-pay {
+            display: block; text-decoration: none;
+            background: #009ee3; color: white; padding: 18px;
+            border-radius: 12px; font-size: 1.2rem; font-weight: bold;
+            margin-top: 20px;
+        }
+
+        .reset-btn {
+            margin-top: 25px;
+            background: transparent; border: 1px solid #475569;
+            color: #94a3b8; padding: 8px 16px; border-radius: 8px; cursor: pointer;
+        }
+        
+        .hidden { display: none !important; }
+    </style>
+</head>
+<body>
+
+    <div class="header">
+        <h1>Tic-Tac-Toe <span style="color: var(--primary)">Pro</span></h1>
+        <div class="match-counter" id="match-info">Partidas Grátis: 0 / 20</div>
+    </div>
+
+    <div class="score-board">
+        <div class="score-item"><span>Vitórias X</span><strong id="win-x">0</strong></div>
+        <div class="score-item"><span>Empates</span><strong id="draws">0</strong></div>
+        <div class="score-item"><span>Vitórias O</span><strong id="win-o">0</strong></div>
+    </div>
+
+    <div class="board" id="board">
+        <div class="cell" data-index="0" onclick="handleCellClick(0)"></div>
+        <div class="cell" data-index="1" onclick="handleCellClick(1)"></div>
+        <div class="cell" data-index="2" onclick="handleCellClick(2)"></div>
+        <div class="cell" data-index="3" onclick="handleCellClick(3)"></div>
+        <div class="cell" data-index="4" onclick="handleCellClick(4)"></div>
+        <div class="cell" data-index="5" onclick="handleCellClick(5)"></div>
+        <div class="cell" data-index="6" onclick="handleCellClick(6)"></div>
+        <div class="cell" data-index="7" onclick="handleCellClick(7)"></div>
+        <div class="cell" data-index="8" onclick="handleCellClick(8)"></div>
+    </div>
+
+    <button class="reset-btn" onclick="resetBoard()">Reiniciar Partida</button>
+
+    <div id="payment-screen">
+        <div class="pay-card">
+            <h2>Limite Atingido!</h2>
+            <p>Jogue sem limites agora.</p>
+            <h2 style="font-size: 2.5rem; color: #22c55e; margin: 15px 0;">R$ 2,50</h2>
+            <a href="https://mpago.la/33DvYW5" class="btn-pay" onclick="confirmarPagamento()">Pagar Agora</a>
+        </div>
+    </div>
+
+    <script>
+        let boardState = ["", "", "", "", "", "", "", "", ""];
+        let currentPlayer = "X";
+        let gameActive = true;
+        
+        // Uso de localStorage para o PAGAMENTO (permanente)
+        let isPaid = localStorage.getItem('tt_paid') === 'true';
+
+        // Uso de sessionStorage para o PLACAR e PARTIDAS (zera ao sair)
+        let matches = parseInt(sessionStorage.getItem('tt_matches')) || 0;
+        let winsX = parseInt(sessionStorage.getItem('tt_winX')) || 0;
+        let winsO = parseInt(sessionStorage.getItem('tt_winO')) || 0;
+        let draws = parseInt(sessionStorage.getItem('tt_draws')) || 0;
+
+        const winConditions = [
+            [0,1,2], [3,4,5], [6,7,8], [0,3,6], [1,4,7], [2,5,8], [0,4,8], [2,4,6]
+        ];
+
+        function updateDisplay() {
+            if (isPaid) {
+                document.getElementById('match-info').classList.add('hidden');
+                document.getElementById('payment-screen').style.display = 'none';
+            } else {
+                document.getElementById('match-info').innerText = `Partidas Grátis: ${matches} / 20`;
+                if (matches >= 20) {
+                    document.getElementById('payment-screen').style.display = 'flex';
+                }
+            }
+
+            document.getElementById('win-x').innerText = winsX;
+            document.getElementById('win-o').innerText = winsO;
+            document.getElementById('draws').innerText = draws;
+        }
+
+        function handleCellClick(idx) {
+            if (boardState[idx] !== "" || !gameActive) return;
+            boardState[idx] = currentPlayer;
+            const cell = document.querySelector(`[data-index="${idx}"]`);
+            cell.innerText = currentPlayer;
+            cell.classList.add(currentPlayer.toLowerCase());
+            checkResult();
+        }
+
+        function checkResult() {
+            let roundWon = false;
+            let winCombo = null;
+
+            for (let condition of winConditions) {
+                let a = boardState[condition[0]];
+                let b = boardState[condition[1]];
+                let c = boardState[condition[2]];
+                if (a && a === b && a === c) {
+                    roundWon = true;
+                    winCombo = condition;
+                    break;
+                }
+            }
+
+            if (roundWon) {
+                highlightWinner(winCombo);
+                currentPlayer === "X" ? winsX++ : winsO++;
+                endMatch();
+                return;
+            }
+
+            if (!boardState.includes("")) {
+                draws++;
+                endMatch();
+                return;
+            }
+            currentPlayer = currentPlayer === "X" ? "O" : "X";
+        }
+
+        function highlightWinner(combo) {
+            combo.forEach(idx => {
+                document.querySelector(`[data-index="${idx}"]`).classList.add('winner');
+            });
+        }
+
+        function endMatch() {
+            gameActive = false;
+            if (!isPaid) {
+                matches++;
+                sessionStorage.setItem('tt_matches', matches);
+            }
+            
+            sessionStorage.setItem('tt_winX', winsX);
+            sessionStorage.setItem('tt_winO', winsO);
+            sessionStorage.setItem('tt_draws', draws);
+            
+            updateDisplay();
+            setTimeout(resetBoard, 2000);
+        }
+
+        function resetBoard() {
+            boardState = ["", "", "", "", "", "", "", "", ""];
+            gameActive = true;
+            currentPlayer = "X";
+            document.querySelectorAll('.cell').forEach(cell => {
+                cell.innerText = "";
+                cell.classList.remove('x', 'o', 'winner');
+            });
+        }
+
+        function confirmarPagamento() {
+            localStorage.setItem('tt_paid', 'true');
+            isPaid = true;
+            setTimeout(updateDisplay, 1000);
+        }
+
+        updateDisplay();
+    </script>
+</body>
+</html>
+
